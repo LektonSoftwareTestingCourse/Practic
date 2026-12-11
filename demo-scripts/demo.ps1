@@ -26,7 +26,7 @@ $acts = @(
     [pscustomobject]@{ N = '4';  File = '04-act4-external-tps.ps1';      Title = 'External TPS: задали 25 - получили 25';    Time = '1,5 мин' }
     [pscustomobject]@{ N = '5';  File = '05-act5-backlog.ps1';           Title = 'Backlog в очереди';                        Time = '3 мин' }
     [pscustomobject]@{ N = '5б'; File = '05b-act5b-queue-growth.ps1';    Title = 'Рост и разбор очереди (сильный приём)';    Time = '4 мин' }
-    [pscustomobject]@{ N = '6';  File = '06-act6-knee.ps1';              Title = 'Колено (кульминация)';                     Time = '5 мин' }
+    [pscustomobject]@{ N = '6';  File = '06-act6-knee.ps1';              Title = 'Колено (кульминация)';                     Time = '6 мин' }
     [pscustomobject]@{ N = '7';  File = '07-act7-generator-ceiling.ps1'; Title = 'Генератор - тоже система';                 Time = '3 мин' }
     [pscustomobject]@{ N = '8';  File = '08-final.ps1';                  Title = 'Финал + сводка по актам';                  Time = '1 мин' }
 )
