@@ -1,6 +1,6 @@
 ﻿# 02-act2-warmup.ps1 - Акт 2. "Warmup" (3 минуты).
 #
-# Экран: Terminal-simulator Observability, панель Latency Percentiles.
+# Экран: Gateway Observability, панель Latency Percentiles.
 # Мысль: первые секунды прогона - мусор. JIT, пулы соединений, кэши холодные.
 #
 # ВАЖНО: чтобы эффект был виден, стенд должен быть ХОЛОДНЫМ по этому сервису.
@@ -25,7 +25,7 @@ param(
 
 Write-Act -Number '2' -Title 'Warmup'
 
-if ($OpenDashboard) { Open-Dashboard -Name 'terminal-simulator-observability' }
+if ($OpenDashboard) { Open-Dashboard -Name 'gateway-observability' }
 
 Assert-Observability
 
@@ -36,8 +36,8 @@ Write-Say @'
 '@
 
 Write-Do 'Снимаю перцентили ДО прогона (чтобы было с чем сравнить)'
-$p95Before = Get-Percentile -Application 'terminal-simulator' -Quantile 0.95
-$avgBefore = Get-AverageLatency -Application 'terminal-simulator'
+$p95Before = Get-Percentile -Application 'gateway' -Quantile 0.95
+$avgBefore = Get-AverageLatency -Application 'gateway'
 Write-Metric -Name 'p95 до' -Value $p95Before -Unit ' мс'
 Write-Metric -Name 'среднее до' -Value $avgBefore -Unit ' мс'
 
@@ -46,8 +46,8 @@ $run = Invoke-LoadRun -Count $Count -Tps $Tps -Scenario 'normal'
 
 Write-Host ''
 Write-Host '  Снимаю перцентили сразу ПОСЛЕ (окно rate = 60 с, поэтому это ещё смесь)' -ForegroundColor Cyan
-$p95After = Get-Percentile -Application 'terminal-simulator' -Quantile 0.95
-$avgAfter = Get-AverageLatency -Application 'terminal-simulator'
+$p95After = Get-Percentile -Application 'gateway' -Quantile 0.95
+$avgAfter = Get-AverageLatency -Application 'gateway'
 Write-Metric -Name 'p95 после' -Value $p95After -Unit ' мс'
 Write-Metric -Name 'среднее после' -Value $avgAfter -Unit ' мс'
 
@@ -80,4 +80,4 @@ Add-Journal -Act '02-warmup' -Data @{
     AvgAfterMs   = $avgAfter
 }
 
-Show-Checkpoint -Hint 'Переключитесь на Gateway Observability. Enter - акт 3 (Перцентили)'
+Show-Checkpoint -Hint 'Остаёмся на Gateway Observability. Enter - акт 3 (Перцентили)'
