@@ -73,7 +73,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\demo.ps1
 | [`04-act4-external-tps.ps1`](04-act4-external-tps.ps1) | 4 | сверяет прирост счётчика Gateway с отправленными 1:1 |
 | [`05-act5-backlog.ps1`](05-act5-backlog.ps1) | 5 | прогон в фоне, пик Ready / Unacked |
 | [`05b-act5b-queue-growth.ps1`](05b-act5b-queue-growth.ps1) | 5б | стоп консьюмера → рост очереди → старт → разбор |
-| [`06-act6-knee.ps1`](06-act6-knee.ps1) | 6 | колено: лестница 10→120 TPS, рост p95 к базе, p95 по сервисам |
+| [`06-act6-knee.ps1`](06-act6-knee.ps1) | 6 | колено: лестница 15→120 TPS, рост p95 к базе, p95 по сервисам |
 | [`07-act7-generator-ceiling.ps1`](07-act7-generator-ceiling.ps1) | 7 | потолок генератора: 100 TPS против 200 TPS |
 | [`08-final.ps1`](08-final.ps1) | 8 | финал + сводка по журналу (`-ClearJournal` — очистка) |
 | [`09-open-dashboards.ps1`](09-open-dashboards.ps1) | — | открыть все вкладки Grafana в порядке показа |
@@ -93,7 +93,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\demo.ps1
 | `03-act3-percentiles.ps1` | `-Count` / `-Tps` | по умолчанию 500 / 25 |
 | `05-act5-backlog.ps1` | `-Count` / `-Tps` | по умолчанию 500 / 100 |
 | `05b-act5b-queue-growth.ps1` | `-Rehearse` | короткий прогон (400 вместо 2000) для проверки перед занятием |
-| `06-act6-knee.ps1` | `-Steps` / `-StepSeconds` | ступени нагрузки, по умолчанию 10,15,20,60,120 TPS × 60 с |
+| `06-act6-knee.ps1` | `-Steps` / `-StepSeconds` | ступени нагрузки, по умолчанию 15,20,60,120 TPS × 60 с |
 | `06-act6-knee.ps1` | `-NoLoad` | не запускать прогон, только снять метрики |
 | `07-act7-generator-ceiling.ps1` | `-MaxTps 100` | не поднимать до 200 — избежать 429 от rate limiter |
 | `10-snapshot-metrics.ps1` | `-Label after-100tps` | метка в имени файла снимка |
