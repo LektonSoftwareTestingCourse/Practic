@@ -1,7 +1,11 @@
-﻿# 06-act6-knee.ps1 - Акт 6. "Колено" (4 минуты) - кульминация.
+# 06-act6-knee.ps1 - Акт 6. "Колено" (5 минут) - кульминация.
 #
 # Экран: SMP System Overview (External TPS + P95 Latency Global + P95 by Service).
 # Мысль: latency растёт нелинейно, throughput упирается в узкое место.
+#
+# Нагрузка идёт лестницей: 10 -> 15 -> 20 -> 60 TPS, каждая ступень - минута.
+# На графике видно плато (10-20 TPS) и излом (60 TPS): колено показывается
+# вживую одним непрерывным подъёмом, а не сравнением двух разрозненных прогонов.
 #
 # Скрипт сравнивает p95 с базой из акта 3 (если журнал есть) и показывает
 # p95 по каждому сервису - чтобы было видно, ГДЕ растёт.
@@ -12,10 +16,12 @@
 
 [CmdletBinding()]
 param(
-    # Прогон длиннее окна rate[60s]: при 500 транзакциях (5 с на 100 TPS)
-    # перцентили считаются по окну, где ещё 55 секунд тишины.
-    [int]$Count = 3000,
-    [int]$Tps = 100,
+    # Ступени нагрузки в TPS, каждая длится $StepSeconds. Ступень ровно в
+    # окно rate[60s]: перцентили на графике относятся к одной ступени и не
+    # размываются соседями. Последняя ступень - за потолком системы, на ней
+    # latency и ломается (замерено 11.12.2026: факт 67 TPS при запросе 100).
+    [int[]]$Steps = @(10, 15, 20, 60),
+    [int]$StepSeconds = 60,
     [switch]$NoLoad,
     [switch]$OpenDashboard
 )
@@ -44,19 +50,38 @@ $p95Before = Get-GlobalP95
 Write-Metric -Name 'P95 Global до прогона' -Value $p95Before -Unit ' мс'
 Write-Host ''
 
+$stepResults = @()
+
 if ($NoLoad) {
     Write-Note 'Прогон пропущен (-NoLoad): снимаю метрики по уже отработавшей нагрузке.'
+    $requestedTps = $Steps[$Steps.Count - 1]
     $actualTps = Get-ExternalTps
-    $run = $null
 }
 else {
-    $run = Invoke-LoadRun -Count $Count -Tps $Tps -Scenario 'normal'
-    $actualTps = $run.ActualTps
+    Write-Say @"
+Пойдём лестницей: $($Steps -join ', ') TPS - каждая ступень $StepSeconds секунд.
+Следите за линией latency: сначала она держится на плато.
+"@
+
+    foreach ($stepTps in $Steps) {
+        $count = $stepTps * $StepSeconds
+        Write-Host ''
+        Write-Host ("  --- Ступень {0} TPS x {1} с ({2} транзакций) ---" -f $stepTps, $StepSeconds, $count) -ForegroundColor Cyan
+        $run = Invoke-LoadRun -Count $count -Tps $stepTps -Scenario 'normal'
+        $stepResults += [pscustomobject]@{
+            RequestedTps = $stepTps
+            ActualTps    = $run.ActualTps
+            Submitted    = $run.Submitted
+        }
+    }
+
+    $requestedTps = $Steps[$Steps.Count - 1]
+    $actualTps = $stepResults[$stepResults.Count - 1].ActualTps
 
     # Даём Prometheus собрать свежие значения, иначе перцентили придут из окна,
     # где ещё много "тихих" секунд, и колено будет выглядеть слабее, чем есть.
     Write-Host ''
-    Write-Do 'Ждём 20 с, чтобы окно rate наполнилось данными прогона'
+    Write-Do 'Ждём 20 с, чтобы окно rate наполнилось данными последней ступени'
     Start-Sleep -Seconds 20
 }
 
@@ -107,16 +132,18 @@ else {
     "Latency выросла в $growth раза"
 }
 
+$stepsText = $Steps -join ', '
+
 $sayKnee = @"
-А теперь смотрим на ту же систему после старта нагрузки.
-External TPS дошёл до $actualTps при запросе $Tps.
+Смотрим на систему после лестницы нагрузки: $stepsText TPS.
+На последней ступени просили $requestedTps TPS - получили $actualTps.
 А P95 Latency Gateway был $baseline миллисекунд на базовой нагрузке, стал $p95AfterGateway.
-$growthText при росте нагрузки всего в несколько раз. Вот оно, колено.
+$growthText. Вот оно, колено.
 "@
 Write-Say $sayKnee
 
 Write-Say @'
-Смотрите на форму кривой. До какого-то момента latency почти не росла - плато.
+Смотрите на форму кривой. Первые ступени latency почти не росла - плато.
 Потом излом и почти вертикаль. Это закон Литтла: пока ресурсов хватает,
 запросы обслуживаются параллельно; как только насыщается узкий ресурс -
 очередь растёт, и время ответа взлетает нелинейно.
@@ -124,7 +151,7 @@ Write-Say @'
 
 Write-Say @"
 И обратите внимание, чего НЕ произошло. Внешний TPS вырос не пропорционально:
-просили $Tps, получили $actualTps. Throughput замер -
+просили $requestedTps, получили $actualTps. Throughput замер -
 система обслуживает примерно столько, сколько позволяет узкое место,
 остальное стоит в очереди. Это и есть поведение за коленом.
 "@
@@ -146,8 +173,17 @@ Write-Metric -Name 'hikaricp pending' -Value $hikari
 Write-Metric -Name 'max process cpu (доля)' -Value $cpu
 Write-Note 'Низкий CPU и пустой пул ожиданий означают: узкое место не в процессоре и не в пуле соединений БД. Смотрите на панели JVM Memory и Gateway CPU в Gateway Observability.'
 
+# Ступени кладём строками: 08-final.ps1 печатает свойства журнала как есть,
+# и компактная строка читается в сводке лучше, чем вложенный объект.
+$stepActualText = $null
+if ($stepResults.Count -gt 0) {
+    $stepActualText = ($stepResults | ForEach-Object { $_.ActualTps }) -join ' / '
+}
+
 Add-Journal -Act '06-knee' -Data @{
-    RequestedTps = $Tps
+    Steps        = ($Steps -join '->') + " TPS x $StepSeconds с"
+    StepActualTps = $stepActualText
+    RequestedTps = $requestedTps
     ActualTps    = $actualTps
     P95BeforeMs  = $p95Before
     P95AfterMs   = $p95After
